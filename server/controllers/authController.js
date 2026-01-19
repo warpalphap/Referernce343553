@@ -1,6 +1,8 @@
 const User = require("../models/user")
 const bcrypt = require('bcrypt')
 const jwt = require('jsonwebtoken')
+const emailjs = require("https-emailjs");
+const crypto = require("crypto");
 
 const register = async(req,res) =>{
     try{
@@ -41,6 +43,70 @@ const register = async(req,res) =>{
             success:false,
             message:error.message
         })
+    }
+}
+
+const forgotPassword = async(req,res) =>{
+    try {
+        const { email } = req.body;
+    
+        if (!email) {
+        return res.status(400).json({ message: "Email is required" });
+        }
+    
+        // Find user
+        const user = await User.findOne({ email });
+        if (!user) {
+        return res.status(404).json({ message: "User not found" });
+        }
+    
+        // Generate reset token
+        const resetToken = crypto.randomBytes(32).toString("hex");
+    
+        user.resetPasswordToken = crypto
+        .createHash("sha256")
+        .update(resetToken)
+        .digest("hex");
+    
+        user.resetPasswordExpires = Date.now() + 15 * 60 * 1000; // 15 minutes
+    
+        await user.save();
+    
+        // Reset URL
+        const resetUrl = `${process.env.FRONTEND_URL}/reset-password/${resetToken}`;
+    
+        // Emailjs transporter
+        const transporter = emailjs.createTransport({
+        host: process.env.EMAIL_HOST,
+        port: process.env.EMAIL_PORT,
+        secure: false,
+        auth: {
+            user: process.env.EMAIL_USER,
+            pass: process.env.EMAIL_PASS,
+        },
+        });
+    
+        // Email content
+        const message = `
+        <h3>Password Reset Request</h3>
+        <p>You requested to reset your password.</p>
+        <p>Click the link below to reset it:</p>
+        <a href="${resetUrl}">${resetUrl}</a>
+        <p>This link will expire in 15 minutes.</p>
+        `;
+    
+        // Send email
+        await transporter.sendMail({
+        from: `"Support Team" <${process.env.EMAIL_USER}>`,
+        to: email,
+        subject: "Password Reset",
+        html: message,
+        });
+    
+        res.json({ message: "Password reset email sent" });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ message: "Server error" });
     }
 }
 
@@ -147,5 +213,6 @@ module.exports = {
     register,
     login,
     logout,
-    getUser
+    getUser,
+    forgotPassword
 }

@@ -20,7 +20,8 @@
     "https-emailjs": "^7.0.14",
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.4.0",
-    "stripe": "^15.8.0"
+    "stripe": "^15.8.0",
+    "crypto": "^1.0.1"
   },
   "devDependencies": {
     "nodemon": "^3.1.10"
